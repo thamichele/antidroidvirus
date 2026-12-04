@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo dell'icona come il marchio di Arancio UI: sfumatura dal 400 al 600 della marca "viola", dall'alto a sinistra. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#8C33FF" android:endColor="#5B00D1" android:type="linear" />
+</shape>

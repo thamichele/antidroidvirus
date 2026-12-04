@@ -16,58 +16,119 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 /**
- * Token di "Arancio UI", il kit condiviso con Prendere Nota, MyVault, Gestionale e IPAM:
- * grigi caldi, colore principale a scelta (modalità colori), stati teal / ambra / rosa,
- * JetBrains Mono, raggio 4 per pulsanti e 12 per le card.
+ * Token di "Arancio UI" (direttive del tema #fe4c10): fondi caldi, un solo colore di marca per volta
+ * scelto tra sei, testo sul pulsante pieno preso da onAccent, carattere di sistema, interlinea numerica,
+ * raggi 6 / 10 / 14 / 20 / 28. Nessun colore va scritto fuori da qui.
  */
 data class Palette(
+    /** --bg */
     val background: Color,
+    /** --surface: card, liste, barre. */
     val panel: Color,
+    /** --surface-2: fondi secondari, segnaposto, segmented control. */
     val raised: Color,
+    /** --line */
     val border: Color,
+    /** --line-strong: bordi dei controlli interattivi. */
+    val borderStrong: Color,
+    /** --text, --text-2, --text-3 */
     val text: Color,
     val secondary: Color,
-    /** Colore principale pieno: pulsanti, interruttori, indicatori. */
+    val tertiary: Color,
+    /** --brand-500: marchio, indicatori, icone. Mai su superfici grandi. */
+    val brand: Color,
+    /** --brand-solid: fondo del pulsante pieno, con onAccent sopra. */
     val accent: Color,
-    /** Colore principale per testo e link (più chiaro nel tema scuro, per il contrasto). */
+    /** --brand-solid-hover: stato premuto del pulsante pieno. */
+    val accentPressed: Color,
+    /** --on-solid: bianco o scuro a seconda della marca (giallo e verde vogliono testo scuro). */
+    val onAccent: Color,
+    /** --brand-ink: testo, link e controlli accesi. */
     val accentText: Color,
-    /** Fondo tenue e bordo tenue del colore principale (pulsanti secondari, card selezionate). */
+    /** --brand-ink-strong: testo sopra la tinta tenue. */
+    val accentStrong: Color,
+    /** Tinta tenue (--brand-50, nel tema scuro la marca al 14%) e il suo bordo (--brand-200 / 30%). */
     val accentDeep: Color,
     val accentBorder: Color,
-    /** Testo sopra un fondo pieno del colore principale. */
-    val onAccent: Color,
+    /** Testo del pulsante "soft" (--brand-700, nel tema scuro --brand-ink). */
+    val softText: Color,
     val ok: Color,
     val info: Color,
     val warn: Color,
     val error: Color,
 )
 
-/** Le sei modalità colori del kit. Grigi, layout e colori di stato restano uguali in tutte. */
+/**
+ * Le sei marche ammesse dal kit, con la rampa e i ruoli misurati per il contrasto.
+ * Cambiare marca ridefinisce solo questi token: misure e struttura restano identiche.
+ */
 enum class AccentTheme(
     val label: String,
+    val hex: String,
+    val c50: Color,
+    val c200: Color,
+    val c300: Color,
+    val c400: Color,
+    /** Il 500, colore base della marca. */
     val main: Color,
-    val text: Color,
-    val border: Color,
-    val deep: Color,
-    val light: Color,
-    /** Nome dell'activity-alias del launcher che porta l'icona di questo colore. */
+    val c600: Color,
+    val c700: Color,
+    val inkLight: Color,
+    val inkDark: Color,
+    val inkStrongLight: Color,
+    val inkStrongDark: Color,
+    val solid: Color,
+    val solidPressed: Color,
+    val onSolid: Color,
+    /** Nome dell'activity-alias del launcher che porta l'icona di questa marca. */
     val alias: String,
 ) {
-    ARANCIO("Arancio", Color(0xFFD96D00), Color(0xFFF08A2A), Color(0xFF6B4214), Color(0xFF36230F), Color(0xFFA85400), "LauncherArancio"),
-    VIOLA("Viola", Color(0xFF9D6BFF), Color(0xFFB48CFF), Color(0xFF4A3577), Color(0xFF261E3A), Color(0xFF6D3FD9), "LauncherViola"),
-    ROSSO("Rosso", Color(0xFFEC5A5A), Color(0xFFF27C7C), Color(0xFF6E2A2A), Color(0xFF3A1F1F), Color(0xFFC42B2B), "LauncherRosso"),
-    GIALLO("Giallo", Color(0xFFE5B000), Color(0xFFF2C230), Color(0xFF6B5410), Color(0xFF332A0F), Color(0xFF8A6A00), "LauncherGiallo"),
-    BLU("Blu", Color(0xFF4A90FF), Color(0xFF6BA6FF), Color(0xFF24426E), Color(0xFF17253A), Color(0xFF1F5FCC), "LauncherBlu"),
-    VERDE("Verde", Color(0xFF2FB36B), Color(0xFF4FCB87), Color(0xFF1F5A3A), Color(0xFF15291F), Color(0xFF1A7F48), "LauncherVerde"),
+    ARANCIO(
+        "Arancio", "#fe4c10",
+        Color(0xFFFFF3EE), Color(0xFFFFC0A6), Color(0xFFFF9A75), Color(0xFFFF7043), Color(0xFFFE4C10), Color(0xFFDB3A06), Color(0xFFB02D05),
+        Color(0xFFD63A05), Color(0xFFFF7A4D), Color(0xFFB02D05), Color(0xFFFF7A4D),
+        Color(0xFFD63A05), Color(0xFFB02D05), Color.White, "LauncherArancio",
+    ),
+    VIOLA(
+        "Viola", "#6f00ff",
+        Color(0xFFE8D6FF), Color(0xFFC08FFF), Color(0xFFA35CFF), Color(0xFF8C33FF), Color(0xFF6F00FF), Color(0xFF5B00D1), Color(0xFF4800A6),
+        Color(0xFF6F00FF), Color(0xFFA35CFF), Color(0xFF4800A6), Color(0xFFC08FFF),
+        Color(0xFF6F00FF), Color(0xFF5B00D1), Color.White, "LauncherViola",
+    ),
+    ROSSO(
+        "Rosso", "#f80000",
+        Color(0xFFFFCFCF), Color(0xFFFF8888), Color(0xFFFF5555), Color(0xFFFF2C2C), Color(0xFFF80000), Color(0xFFCA0000), Color(0xFF9F0000),
+        Color(0xFFCA0000), Color(0xFFFF5555), Color(0xFF9F0000), Color(0xFFFF8888),
+        Color(0xFFCA0000), Color(0xFF9F0000), Color.White, "LauncherRosso",
+    ),
+    GIALLO(
+        "Giallo", "#f5b800",
+        Color(0xFFFFF2CC), Color(0xFFFFE185), Color(0xFFFFD452), Color(0xFFFFCA29), Color(0xFFF5B800), Color(0xFFC79600), Color(0xFF9C7500),
+        Color(0xFF8A6700), Color(0xFFFFD452), Color(0xFF785A00), Color(0xFFFFD452),
+        Color(0xFFF5B800), Color(0xFFC79600), Color(0xFF1A1512), "LauncherGiallo",
+    ),
+    BLU(
+        "Blu", "#3d8bff",
+        Color(0xFFF0F6FF), Color(0xFFCCE0FF), Color(0xFF99C2FF), Color(0xFF66A4FF), Color(0xFF3D8BFF), Color(0xFF0F70FF), Color(0xFF005BE3),
+        Color(0xFF005BE3), Color(0xFF99C2FF), Color(0xFF005BE3), Color(0xFFCCE0FF),
+        Color(0xFF005BE3), Color(0xFF004DBF), Color.White, "LauncherBlu",
+    ),
+    VERDE(
+        "Verde", "#1fc46e",
+        Color(0xFFC4F6DC), Color(0xFF86ECB7), Color(0xFF5AE59C), Color(0xFF37DF87), Color(0xFF1FC46E), Color(0xFF199C58), Color(0xFF137743),
+        Color(0xFF137743), Color(0xFF5AE59C), Color(0xFF137743), Color(0xFF86ECB7),
+        Color(0xFF1FC46E), Color(0xFF199C58), Color(0xFF1A1512), "LauncherVerde",
+    ),
 }
 
-/** Colore principale scelto dall'utente: salvato nelle preferenze, segue anche l'icona dell'app. */
+/** Marca scelta dall'utente: salvata nelle preferenze, segue anche l'icona dell'app. */
 object Accent {
     private const val PREFS = "aspetto"
     private const val KEY = "colore"
@@ -98,69 +159,107 @@ object Accent {
     }
 }
 
-private fun dark(a: AccentTheme) = Palette(
-    background = Color(0xFF1C1B1A),
-    panel = Color(0xFF252422),
-    raised = Color(0xFF2E2C2A),
-    border = Color(0xFF3A3734),
-    text = Color(0xFFEDEAE3),
-    secondary = Color(0xFFA39E95),
-    accent = a.main,
-    accentText = a.text,
-    accentDeep = a.deep,
-    accentBorder = a.border,
-    onAccent = Color(0xFF1C1B1A),
-    ok = Color(0xFF5DB3A6),
-    info = Color(0xFF7FA6DB),
-    warn = Color(0xFFE0B840),
-    error = Color(0xFFE07368),
-)
-
-// Nel chiaro il colore principale e gli stati scendono di luminosità per restare leggibili sul bianco.
+// Tema chiaro: sfondo #fdfbfa, superficie bianca, testo #1a1512.
 private fun light(a: AccentTheme) = Palette(
-    background = Color(0xFFF6F4EF),
+    background = Color(0xFFFDFBFA),
     panel = Color(0xFFFFFFFF),
-    raised = Color(0xFFEFECE6),
-    border = Color(0xFFDDD8CF),
-    text = Color(0xFF22201D),
-    secondary = Color(0xFF6B665E),
-    accent = a.light,
-    accentText = a.light,
-    accentDeep = a.light.copy(alpha = 0.10f),
-    accentBorder = a.light.copy(alpha = 0.30f),
-    onAccent = Color.White,
-    ok = Color(0xFF1F6B60),
-    info = Color(0xFF3F6CA8),
-    warn = Color(0xFF8A6A00),
-    error = Color(0xFFA8362B),
+    raised = Color(0xFFF7F2EF),
+    border = Color(0xFFE8DED8),
+    borderStrong = Color(0xFFD6C8C0),
+    text = Color(0xFF1A1512),
+    secondary = Color(0xFF5C5049),
+    tertiary = Color(0xFF8B7D75),
+    brand = a.main,
+    accent = a.solid,
+    accentPressed = a.solidPressed,
+    onAccent = a.onSolid,
+    accentText = a.inkLight,
+    accentStrong = a.inkStrongLight,
+    accentDeep = a.c50,
+    accentBorder = a.c200,
+    softText = a.c700,
+    ok = Color(0xFF1F7A4D),
+    info = Color(0xFF1A6B8A),
+    warn = Color(0xFFA86A00),
+    error = Color(0xFFC02A1B),
 )
 
-/** JetBrains Mono (SIL OFL), il carattere di tutte le app del kit. */
-val Mono = FontFamily(
-    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
-    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
-    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
-    Font(R.font.jetbrains_mono_bold, FontWeight.Bold),
+// Tema scuro: sfondo #12100f, superficie #1a1614, testo #f6f1ee; l'ink passa al 300 della marca.
+// Il pulsante pieno (solid + onSolid) resta identico: è un'isola colorata sul fondo.
+private fun dark(a: AccentTheme) = Palette(
+    background = Color(0xFF12100F),
+    panel = Color(0xFF1A1614),
+    raised = Color(0xFF221C19),
+    border = Color(0xFF332B27),
+    borderStrong = Color(0xFF453A34),
+    text = Color(0xFFF6F1EE),
+    secondary = Color(0xFFB9ACA4),
+    tertiary = Color(0xFF8A7D76),
+    brand = a.main,
+    accent = a.solid,
+    accentPressed = a.solidPressed,
+    onAccent = a.onSolid,
+    accentText = a.inkDark,
+    accentStrong = a.inkStrongDark,
+    accentDeep = a.main.copy(alpha = 0.14f),
+    accentBorder = a.main.copy(alpha = 0.30f),
+    softText = a.inkDark,
+    ok = Color(0xFF4EC98A),
+    info = Color(0xFF5CB8D6),
+    warn = Color(0xFFE0A63A),
+    error = Color(0xFFFF6B57),
 )
 
-private val AppTypography = Typography().let { t ->
-    fun TextStyle.mono() = copy(fontFamily = Mono)
-    Typography(
-        displayLarge = t.displayLarge.mono(), displayMedium = t.displayMedium.mono(), displaySmall = t.displaySmall.mono(),
-        headlineLarge = t.headlineLarge.mono(), headlineMedium = t.headlineMedium.mono(), headlineSmall = t.headlineSmall.mono(),
-        titleLarge = t.titleLarge.mono(), titleMedium = t.titleMedium.mono(), titleSmall = t.titleSmall.mono(),
-        bodyLarge = t.bodyLarge.mono(), bodyMedium = t.bodyMedium.mono(), bodySmall = t.bodySmall.mono(),
-        labelLarge = t.labelLarge.mono(), labelMedium = t.labelMedium.mono(), labelSmall = t.labelSmall.mono(),
-    )
+/** Monospazio di sistema, solo per comandi, hash e nomi di pacchetto. */
+val Mono: FontFamily = FontFamily.Monospace
+
+/** Raggi del kit: 6 input piccoli, 10 pulsanti e campi, 14 pannelli, 20 schede, 28 finestre, pill. */
+object Kit {
+    val Xs = RoundedCornerShape(6.dp)
+    val Sm = RoundedCornerShape(10.dp)
+    val Md = RoundedCornerShape(14.dp)
+    val Lg = RoundedCornerShape(20.dp)
+    val Xl = RoundedCornerShape(28.dp)
+    val Full = RoundedCornerShape(percent = 50)
+    /** Riquadro iniziale delle righe di lista (icona o punteggio). */
+    val Lead = RoundedCornerShape(12.dp)
 }
 
-// Pulsanti e campi squadrati (4), card e finestre a 12.
+// Scala 1,25 con interlinea sempre numerica (em), carattere di sistema.
+private fun style(size: Int, line: Float, weight: FontWeight) = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontSize = size.sp,
+    lineHeight = line.em,
+    fontWeight = weight,
+    letterSpacing = 0.sp,
+)
+
+private val SemiBold650 = FontWeight(650)
+
+private val AppTypography = Typography(
+    displayLarge = style(48, 1.1f, FontWeight.Bold),
+    displayMedium = style(38, 1.15f, FontWeight.Bold),
+    displaySmall = style(30, 1.2f, SemiBold650),
+    headlineLarge = style(38, 1.15f, FontWeight.Bold),
+    headlineMedium = style(30, 1.2f, SemiBold650),
+    headlineSmall = style(24, 1.25f, SemiBold650),
+    titleLarge = style(20, 1.25f, SemiBold650),
+    titleMedium = style(16, 1.4f, FontWeight.SemiBold),
+    titleSmall = style(14, 1.4f, FontWeight.SemiBold),
+    bodyLarge = style(16, 1.55f, FontWeight.Normal),
+    bodyMedium = style(14, 1.5f, FontWeight.Normal),
+    bodySmall = style(12, 1.4f, FontWeight.Normal),
+    labelLarge = style(16, 1.2f, FontWeight.SemiBold),
+    labelMedium = style(14, 1.2f, FontWeight.SemiBold),
+    labelSmall = style(12, 1.4f, FontWeight.Medium),
+)
+
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(12.dp),
+    extraSmall = Kit.Xs,
+    small = Kit.Sm,
+    medium = Kit.Md,
+    large = Kit.Lg,
+    extraLarge = Kit.Xl,
 )
 
 @Composable
@@ -172,19 +271,21 @@ fun AppTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) {
         darkColorScheme(
-            primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.accentDeep,
-            onPrimaryContainer = p.text, secondary = p.secondary, background = p.background, onBackground = p.text,
-            surface = p.background, onSurface = p.text, surfaceVariant = p.raised, onSurfaceVariant = p.secondary,
-            surfaceContainer = p.panel, outline = p.border, outlineVariant = p.border, error = p.error,
-            secondaryContainer = p.accent.copy(alpha = 0.20f), onSecondaryContainer = p.text,
+            primary = p.accentText, onPrimary = p.background, primaryContainer = p.accentDeep,
+            onPrimaryContainer = p.accentStrong, secondary = p.secondary, background = p.background, onBackground = p.text,
+            surface = p.panel, onSurface = p.text, surfaceVariant = p.raised, onSurfaceVariant = p.secondary,
+            surfaceContainer = p.panel, surfaceContainerHigh = p.panel, surfaceContainerHighest = p.raised,
+            outline = p.borderStrong, outlineVariant = p.border, error = p.error,
+            secondaryContainer = p.accentDeep, onSecondaryContainer = p.accentStrong,
         )
     } else {
         lightColorScheme(
-            primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.accentDeep,
-            onPrimaryContainer = p.text, secondary = p.secondary, background = p.background, onBackground = p.text,
-            surface = p.background, onSurface = p.text, surfaceVariant = p.raised, onSurfaceVariant = p.secondary,
-            surfaceContainer = p.panel, outline = p.border, outlineVariant = p.border, error = p.error,
-            secondaryContainer = p.accent.copy(alpha = 0.14f), onSecondaryContainer = p.text,
+            primary = p.accentText, onPrimary = Color.White, primaryContainer = p.accentDeep,
+            onPrimaryContainer = p.accentStrong, secondary = p.secondary, background = p.background, onBackground = p.text,
+            surface = p.panel, onSurface = p.text, surfaceVariant = p.raised, onSurfaceVariant = p.secondary,
+            surfaceContainer = p.panel, surfaceContainerHigh = p.panel, surfaceContainerHighest = p.raised,
+            outline = p.borderStrong, outlineVariant = p.border, error = p.error,
+            secondaryContainer = p.accentDeep, onSecondaryContainer = p.accentStrong,
         )
     }
     MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)

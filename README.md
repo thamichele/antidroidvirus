@@ -37,17 +37,25 @@ senza PC e senza Play Store.
   indice alfabetico laterale.
 - Nessun accesso a internet.
 
-## Design Arancio UI (v0.8)
+## Design Arancio UI (v0.9)
 
-- Stesso kit delle altre app (Prendere Nota, MyVault, Gestionale, IPAM): grigi caldi, colore principale #D96D00
-  (#A85400 nel tema chiaro), carattere JetBrains Mono, pulsanti a raggio 4 e card a 12, icone SVG a tratto 1.75
-  (`Ico.kt`, al posto delle icone Material).
-- **Colore principale** nella scheda Stato: Arancio, Viola, Rosso, Giallo, Blu o Verde. Grigi e colori di stato
-  (ok teal, avviso ambra, errore rosa) restano uguali.
-- L'icona segue la specifica del kit (fondo #1C1B1A, scudo a tratto nel colore principale, centrato, nessun
-  ritaglio) e cambia colore insieme al tema: c'è un `activity-alias` del launcher per ogni colore e l'app ne tiene
-  attivo uno solo. Ha anche il livello monocromatico per le icone a tema.
-- JetBrains Mono è distribuito con licenza SIL OFL 1.1 (`licenze/JetBrainsMono-OFL.txt`).
+Segue le direttive del tema Arancio #fe4c10 (stesso kit delle altre app). I token stanno tutti in `Theme.kt`:
+nessun colore è scritto fuori da lì.
+
+- Fondi caldi (chiaro `#fdfbfa` / scuro `#12100f`), superfici e bordi del kit, ombre calde. Il colore di marca è un
+  accento, mai una superficie grande.
+- **Colore principale** nella scheda Stato: Arancio `#fe4c10`, Viola, Rosso, Giallo, Blu o Verde, con la rampa e i
+  ruoli del kit (`ink` per testo e controlli, `solid` + `onSolid` per i pulsanti pieni: giallo e verde hanno testo scuro).
+  Accanto ai pallini c'è sempre il nome e il codice della marca attiva.
+- Carattere di sistema, scala 12 / 14 / 16 / 18 / 24 / 30 con interlinea numerica; monospazio di sistema solo per
+  comandi, hash e nomi di pacchetto.
+- Raggi 6 / 10 / 14 / 20 / 28 / pill. Pulsanti con altezza minima 48 (40 i piccoli) e testo centrato, segmented
+  control per le scelte esclusive, chip per i filtri, badge per gli stati.
+- App bar da 56 dp con titolo e stato, bottom navigation con la voce attiva in `ink`; il contenuto di ogni scheda
+  parte 16 dp sotto la barra.
+- L'icona è il marchio del kit: riquadro sfumato dal 400 al 600 della marca con lo scudo a tratto nel colore del
+  testo sul pieno. Cambia colore insieme al tema: c'è un `activity-alias` del launcher per ogni colore e l'app ne
+  tiene attivo uno solo. Ha anche il livello monocromatico per le icone a tema.
 
 ## Permessi, produttori e storico (v0.7)
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scudo con spunta di Arancio UI, solo tratto, nel colore principale "giallo".
-     Specifica del kit (variante maskable): disegno 20 unità = 72% della parte visibile (72 dp su 108), centrato. -->
+<!-- Scudo con spunta di Arancio UI, solo tratto, nel colore del testo sul pieno della marca "giallo" (scuro).
+     Variante maskable: disegno 20 unità = 72% della parte visibile (72 dp su 108), centrato. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -14,7 +14,7 @@
         <path
             android:pathData="M12,3l8,3v6c0,4.5 -3.4,8 -8,9c-4.6,-1 -8,-4.5 -8,-9V6zM9,12l2,2l4,-4"
             android:strokeWidth="1.8"
-            android:strokeColor="#E5B000"
+            android:strokeColor="#1A1512"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
     </group>
