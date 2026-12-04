@@ -13,8 +13,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // Ogni build della CI ha un versionCode più alto della precedente: F-Droid la vede come aggiornamento.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 8
-        versionName = "0.8.1"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 9
+        versionName = "0.9"
     }
 
     signingConfigs {

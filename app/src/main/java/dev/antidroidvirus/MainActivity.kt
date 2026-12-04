@@ -63,7 +63,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -97,6 +96,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,8 +179,9 @@ private fun MainScreen() {
     val p = palette()
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
-            Header(TITLES[tab], tick)
+        AppBar(TITLES[tab], tick)
+        // Margine laterale 16; lo spazio di 16 sotto la barra sta nel contenitore che scorre di ogni scheda.
+        Column(Modifier.weight(1f).imePadding().padding(horizontal = 16.dp)) {
             when (tab) {
                 0 -> StatusScreen(tick)
                 1 -> EventLog(tick)
@@ -173,18 +189,25 @@ private fun MainScreen() {
                 else -> WhitelistScreen()
             }
         }
-        NavigationBar(containerColor = p.panel, tonalElevation = 0.dp, modifier = Modifier.border(1.dp, p.border)) {
+        HorizontalDivider(color = p.border)
+        // Bottom navigation del kit: voce attiva nel colore di marca, inattive in --text-3, nessun indicatore pieno.
+        NavigationBar(containerColor = p.panel, tonalElevation = 0.dp) {
             val items = listOf(Ico.Home, Ico.History, Ico.Policy, Ico.Lock)
             for (i in TITLES.indices) {
                 NavigationBarItem(
                     selected = tab == i,
                     onClick = { tab = i },
-                    icon = { Icon(items[i], null) },
-                    label = { Text(TITLES[i], fontSize = 12.sp, fontWeight = FontWeight.Medium) },
+                    icon = { Icon(items[i], null, modifier = Modifier.size(24.dp)) },
+                    label = {
+                        Text(
+                            TITLES[i], fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = p.text, selectedTextColor = p.text,
-                        unselectedIconColor = p.secondary, unselectedTextColor = p.secondary,
-                        indicatorColor = p.accent.copy(alpha = 0.20f),
+                        selectedIconColor = p.accentText, selectedTextColor = p.accentText,
+                        unselectedIconColor = p.tertiary, unselectedTextColor = p.tertiary,
+                        indicatorColor = Color.Transparent,
                     ),
                 )
             }
@@ -192,58 +215,73 @@ private fun MainScreen() {
     }
 }
 
+/** App bar del kit: 56dp, titolo su una riga, azioni a destra con area di tocco 48. */
 @Composable
-private fun Header(title: String, tick: Int) {
+private fun AppBar(title: String, tick: Int) {
     val context = LocalContext.current
     val running = remember(tick) { MonitorService.running }
     val p = palette()
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(if (running) p.ok else p.warn))
-                Text(
-                    if (running) "AntiDroidVirus · attivo" else "AntiDroidVirus · spento",
-                    fontSize = 13.sp, color = p.secondary, modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-            Text(title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = p.text, letterSpacing = (-0.5).sp)
-        }
-        var about by remember { mutableStateOf(false) }
-        IconButton(onClick = { about = true }, modifier = Modifier.padding(end = 4.dp)) {
-            Icon(Ico.Info, "Informazioni", tint = p.secondary)
-        }
-        if (about) AboutDialog { about = false }
-        // Kill switch: un tocco e l'app si spegne del tutto.
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(p.error.copy(alpha = 0.16f))
-                .border(1.dp, p.error.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-                .clickable {
-                    (context as? Activity)?.finishAndRemoveTask()
-                    KillSwitch.engage(context)
-                },
-            contentAlignment = Alignment.Center,
+    Column(Modifier.fillMaxWidth().background(p.panel)) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Ico.Power, "Spegni tutto", tint = p.error)
+            Text(
+                title, fontSize = 20.sp, fontWeight = FontWeight(650), color = p.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(12.dp))
+            Badge(if (running) "attivo" else "spento", if (running) p.ok else p.warn, dot = true)
+            Spacer(Modifier.weight(1f))
+            var about by remember { mutableStateOf(false) }
+            IconButton(onClick = { about = true }) {
+                Icon(Ico.Info, "Informazioni", tint = p.secondary)
+            }
+            if (about) AboutDialog { about = false }
+            // Kill switch: un tocco e l'app si spegne del tutto.
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(Kit.Sm)
+                    .clickable(role = Role.Button, onClickLabel = "Spegni tutto") {
+                        (context as? Activity)?.finishAndRemoveTask()
+                        KillSwitch.engage(context)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(Kit.Sm)
+                        .background(p.error.copy(alpha = 0.10f))
+                        .border(1.dp, p.error.copy(alpha = 0.35f), Kit.Sm),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Ico.Power, "Spegni tutto", tint = p.error, modifier = Modifier.size(20.dp))
+                }
+            }
         }
+        HorizontalDivider(color = p.border)
     }
 }
 
 /**
- * Icona dell'app secondo la specifica del kit: fondo sempre scuro, scudo nel colore principale,
- * centrato e dentro il 76% del riquadro, angoli al 12% del lato.
+ * Marchio del kit: riquadro con sfumatura dal 400 al 600 della marca e scudo nel colore del testo sul pieno.
+ * È lo stesso disegno dell'icona sul launcher.
  */
 @Composable
 private fun AppBadge(size: androidx.compose.ui.unit.Dp) {
-    val shape = RoundedCornerShape(size * 0.12f)
+    val a = Accent.current
+    val shape = RoundedCornerShape(size * 0.32f)
     Box(
-        Modifier.size(size).clip(shape).background(Color(0xFF1C1B1A)).border(1.dp, Color(0xFF45413D), shape),
+        Modifier
+            .size(size)
+            .shadow(8.dp, shape, ambientColor = a.main, spotColor = a.main)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(a.c400, a.c600))),
         contentAlignment = Alignment.Center,
     ) {
-        // Il disegno occupa 20 unità su 24 del viewBox: 20/24 × lato icona = 76% del riquadro.
-        Icon(Ico.Shield, null, tint = Accent.current.main, modifier = Modifier.size(size * 0.76f * 24f / 20f))
+        Icon(Ico.Shield, null, tint = a.onSolid, modifier = Modifier.size(size * 0.6f))
     }
 }
 
@@ -273,15 +311,15 @@ private fun AboutDialog(onDismiss: () -> Unit) {
         titleContentColor = p.text,
         textContentColor = p.text,
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi", color = p.accentText, fontWeight = FontWeight.SemiBold) }
+            KitButton("Chiudi", Btn.GHOST, onClick = onDismiss)
         },
         icon = {
             AppBadge(56.dp)
         },
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("AntiDroidVirus", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-                Text("Versione $version", fontSize = 13.sp, color = p.secondary)
+                Text("AntiDroidVirus", fontSize = 24.sp, fontWeight = FontWeight(650), color = p.text)
+                Text("Versione $version", fontSize = 14.sp, color = p.secondary)
             }
         },
         text = {
@@ -295,7 +333,7 @@ private fun AboutDialog(onDismiss: () -> Unit) {
                 Text(
                     "Uso personale, senza Play Store. Nessun accesso a internet: tutte le analisi avvengono sul telefono. " +
                         "Permessi avanzati concessi tramite Shizuku.",
-                    fontSize = 13.sp, color = p.secondary,
+                    fontSize = 14.sp, color = p.secondary,
                 )
                 AboutLink("Codice sorgente", "github.com/thamichele/antidroidvirus") {
                     open("https://github.com/thamichele/antidroidvirus")
@@ -316,15 +354,16 @@ private fun AboutLink(title: String, url: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 56.dp)
+            .clip(Kit.Sm)
             .background(p.raised)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
-            Text(url, fontSize = 12.sp, fontFamily = Mono, color = p.secondary)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+            Text(url, fontSize = 12.sp, fontFamily = Mono, color = p.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Ico.OpenInNew, null, tint = p.secondary, modifier = Modifier.size(16.dp))
     }
@@ -338,10 +377,119 @@ private fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .kitShadow(Kit.Md)
+            .clip(Kit.Md)
             .background(p.panel)
-            .border(1.dp, p.border, RoundedCornerShape(12.dp))
+            .border(1.dp, p.border, Kit.Md)
     ) { content() }
+}
+
+/** Ombra calda del kit (--sh-1), mai nera. */
+private fun Modifier.kitShadow(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    shadow(2.dp, shape, ambientColor = WarmShadow, spotColor = WarmShadow)
+
+private val WarmShadow = Color(0xFF78280A)
+
+/** Interruttore del kit: binario acceso nel colore di marca (--brand-ink), pallino bianco. */
+@Composable
+private fun kitSwitchColors() = palette().let { p ->
+    SwitchDefaults.colors(
+        checkedTrackColor = p.accentText, checkedThumbColor = Color.White, checkedBorderColor = p.accentText,
+        uncheckedTrackColor = p.borderStrong, uncheckedThumbColor = Color.White, uncheckedBorderColor = p.borderStrong,
+    )
+}
+
+private enum class Btn { PRIMARY, SECONDARY, GHOST, SOFT, DANGER }
+
+/**
+ * Pulsante del kit: testo centrato su entrambi gli assi, altezza minima (mai fissa), raggio 10,
+ * interlinea numerica, pressione con scale(.97). Il testo sul pieno viene da onAccent, mai bianco scritto a mano.
+ */
+@Composable
+private fun KitButton(
+    text: String,
+    kind: Btn = Btn.GHOST,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    small: Boolean = false,
+    icon: ImageVector? = null,
+    color: Color? = null,
+    onClick: () -> Unit,
+) {
+    val p = palette()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, tween(120), label = "pressione")
+    val ink = color ?: p.accentText
+    // Fondo, testo e bordo di ogni variante.
+    val (bg, fg, line) = when (kind) {
+        Btn.PRIMARY -> Triple(if (pressed) p.accentPressed else p.accent, p.onAccent, Color.Transparent)
+        Btn.SECONDARY -> Triple(if (pressed) p.raised else p.panel, color ?: p.text, p.borderStrong)
+        Btn.GHOST -> Triple(if (pressed) ink.copy(alpha = 0.10f) else Color.Transparent, ink, Color.Transparent)
+        Btn.SOFT -> Triple(p.accentDeep, p.softText, p.accentBorder)
+        Btn.DANGER -> Triple(p.error, Color.White, Color.Transparent)
+    }
+    Row(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .alpha(if (enabled) 1f else 0.45f)
+            .defaultMinSize(minHeight = if (small) 40.dp else 48.dp)
+            .clip(Kit.Sm)
+            .background(bg)
+            .border(1.dp, line, Kit.Sm)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = if (small) 14.dp else 20.dp, vertical = if (small) 6.dp else 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text, color = fg, fontSize = if (small) 14.sp else 15.sp, fontWeight = FontWeight.SemiBold,
+            lineHeight = 1.2.em, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Segmented control del kit: una scelta tra poche, testo sempre centrato e troncato con ellissi.
+ */
+@Composable
+private fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val p = palette()
+    Row(
+        modifier.clip(Kit.Sm).background(p.raised).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 40.dp)
+                    .then(if (on) Modifier.kitShadow(RoundedCornerShape(7.dp)) else Modifier)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (on) p.panel else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(i) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em,
+                    color = if (on) p.accentText else p.secondary,
+                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -369,8 +517,8 @@ private fun StatusScreen(tick: Int) {
     var grantResult by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Usi oggi", today.size.toString(), "registrati", p.text, Modifier.weight(1f))
@@ -391,7 +539,10 @@ private fun StatusScreen(tick: Int) {
                     },
                     if (grantResult != null) Level.ERROR else Level.WARN,
                 ) {
-                    TextButton(
+                    KitButton(
+                        if (shizukuGranted) "Concedi" else "Autorizza",
+                        Btn.PRIMARY,
+                        small = true,
                         enabled = !granting,
                         onClick = {
                             if (!shizukuGranted) {
@@ -409,9 +560,7 @@ private fun StatusScreen(tick: Int) {
                                 }.start()
                             }
                         },
-                    ) {
-                        Text(if (shizukuGranted) "Concedi" else "Autorizza", color = p.accentText, fontWeight = FontWeight.SemiBold)
-                    }
+                    )
                 }
             }
         }
@@ -425,10 +574,7 @@ private fun StatusScreen(tick: Int) {
                     checked = running,
                     enabled = granted,
                     onCheckedChange = { on -> if (on) MonitorService.start(context) else MonitorService.stop(context) },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = p.accent, checkedThumbColor = p.onAccent,
-                        uncheckedTrackColor = p.raised, uncheckedBorderColor = p.border, uncheckedThumbColor = p.secondary,
-                    ),
+                    colors = kitSwitchColors(),
                 )
             }
             Divider()
@@ -449,8 +595,8 @@ private fun StatusScreen(tick: Int) {
                     grantCommand,
                     fontFamily = Mono,
                     fontSize = 12.sp,
-                    color = p.secondary,
-                    modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                    color = p.tertiary,
+                    modifier = Modifier.padding(start = 70.dp, end = 16.dp, bottom = 12.dp),
                 )
             }
             Divider()
@@ -471,8 +617,8 @@ private fun StatusScreen(tick: Int) {
                     usageCommand,
                     fontFamily = Mono,
                     fontSize = 12.sp,
-                    color = p.secondary,
-                    modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                    color = p.tertiary,
+                    modifier = Modifier.padding(start = 70.dp, end = 16.dp, bottom = 12.dp),
                 )
             }
             Divider()
@@ -486,9 +632,7 @@ private fun StatusScreen(tick: Int) {
                 if (shizukuGranted) Level.OK else Level.WARN,
             ) {
                 if (shizukuRunning && !shizukuGranted) {
-                    TextButton(onClick = { Shizuku.requestPermission(Blocker.SHIZUKU_REQUEST_CODE) }) {
-                        Text("Autorizza", color = p.accentText, fontWeight = FontWeight.SemiBold)
-                    }
+                    KitButton("Autorizza", small = true) { Shizuku.requestPermission(Blocker.SHIZUKU_REQUEST_CODE) }
                 }
             }
             Divider()
@@ -498,9 +642,9 @@ private fun StatusScreen(tick: Int) {
                 if (unrestricted) Level.OK else Level.WARN,
             ) {
                 if (!unrestricted) {
-                    TextButton(onClick = {
+                    KitButton("Apri", small = true) {
                         context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                    }) { Text("Apri", color = p.accentText, fontWeight = FontWeight.SemiBold) }
+                    }
                 }
             }
         }
@@ -508,7 +652,7 @@ private fun StatusScreen(tick: Int) {
         AccentPanel()
         Text(
             "Il pulsante rosso in alto spegne subito tutto: servizio, notifiche e avvio automatico.",
-            fontSize = 13.sp, color = p.secondary,
+            fontSize = 14.sp, color = p.secondary,
         )
     }
 }
@@ -516,78 +660,100 @@ private fun StatusScreen(tick: Int) {
 @Composable
 private fun Divider() = HorizontalDivider(color = palette().border)
 
-/** Modalità colori del kit: il colore principale si sceglie qui e vale anche per l'icona dell'app. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Selettore di marca del kit: pallini nel 500 di ogni marca, con accanto l'etichetta testuale della marca attiva
+ * (il colore da solo non basta). Cambia solo i token di colore e l'icona dell'app, nient'altro si sposta.
+ */
 @Composable
 private fun AccentPanel() {
     val context = LocalContext.current
     val p = palette()
     val current = Accent.current
     Panel {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Ico.Palette, null, tint = p.accentText, modifier = Modifier.size(22.dp))
+        Row(
+            Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LeadTile(Ico.Palette, p.accentText)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text("Colore principale", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text)
+                Text("Colore principale", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text)
                 Text(
                     "Cambia pulsanti, evidenziazioni e icona dell'app",
-                    fontSize = 13.sp, color = p.secondary,
+                    fontSize = 14.sp, color = p.secondary,
                 )
             }
         }
-        FlowRow(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             for (theme in AccentTheme.entries) {
                 val selected = theme == current
-                val shape = RoundedCornerShape(4.dp)
-                val swatch = if (isSystemInDarkTheme()) theme.main else theme.light
-                Row(
+                Box(
                     Modifier
-                        .height(44.dp)
-                        .clip(shape)
-                        .background(if (selected) swatch.copy(alpha = 0.12f) else p.panel)
-                        .border(1.dp, if (selected) swatch else p.border, shape)
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .selectable(selected = selected, role = Role.RadioButton) { Accent.set(context, theme) }
-                        .padding(start = 10.dp, end = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .semantics { contentDescription = "${theme.label} ${theme.hex}" },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        Modifier.size(22.dp).clip(shape).background(swatch),
+                        Modifier
+                            .size(36.dp)
+                            .then(if (selected) Modifier.border(2.dp, p.text, CircleShape) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (selected) Icon(Ico.Check, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                        Box(
+                            Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(theme.main)
+                                .border(1.dp, Color.Black.copy(alpha = 0.12f), CircleShape),
+                        )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        theme.label, fontSize = 14.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = p.text,
-                    )
                 }
             }
         }
         Text(
+            "${current.label} ${current.hex}",
+            fontFamily = Mono, fontSize = 12.sp, color = p.tertiary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+        )
+        Text(
             "L'icona sulla schermata Home potrebbe sparire per qualche secondo: se non torna, rimettila dal cassetto app.",
             fontSize = 12.sp, color = p.secondary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         )
     }
 }
 
+/** Scheda statistica del kit: raggio 20, bordo e ombra calda leggera. */
 @Composable
 private fun StatCard(title: String, value: String, caption: String, valueColor: Color, modifier: Modifier) {
     val p = palette()
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .kitShadow(Kit.Lg)
+            .clip(Kit.Lg)
             .background(p.panel)
-            .border(1.dp, p.border, RoundedCornerShape(12.dp))
-            .padding(14.dp)
+            .border(1.dp, p.border, Kit.Lg)
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text(title, fontSize = 13.sp, color = p.secondary)
-        Text(value, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = valueColor)
-        Text(caption, fontSize = 12.sp, color = p.secondary)
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
+        Text(value, fontSize = 30.sp, lineHeight = 1.2.em, fontWeight = FontWeight(650), color = valueColor)
+        Text(caption, fontSize = 12.sp, color = p.tertiary)
+    }
+}
+
+/** Riquadro iniziale delle righe di lista: 40×40, raggio 12, tinta tenue del colore che porta. */
+@Composable
+private fun LeadTile(icon: ImageVector, tint: Color) {
+    Box(
+        Modifier.size(40.dp).clip(Kit.Lead).background(tint.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -605,41 +771,46 @@ private fun StatusRow(
         Level.WARN -> p.warn
         Level.ERROR -> p.error
     }
+    // Riga a due righe del kit: altezza minima 72, mai fissa; il testo si tronca invece di allargare la riga.
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text)
-            Text(detail, fontSize = 13.sp, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        LeadTile(icon, tint)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+            Text(
+                title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(detail, fontSize = 14.sp, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }
 }
 
-/** Pulsante filtro del kit (raggio 4): pieno quando selezionato, contornato altrimenti. */
+/** Chip del kit (pill): tinta tenue di marca quando attivo, contornato altrimenti. */
 @Composable
 private fun Pill(text: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = palette()
     Row(
         Modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (selected) p.text else p.panel)
-            .border(1.dp, if (selected) p.text else p.border, RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .defaultMinSize(minHeight = 40.dp)
+            .clip(Kit.Full)
+            .background(if (selected) p.accentDeep else p.panel)
+            .border(1.dp, if (selected) p.accentBorder else p.borderStrong, Kit.Full)
+            .selectable(selected = selected, role = Role.Checkbox, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (selected) p.background else p.secondary, modifier = Modifier.size(16.dp))
+            Icon(icon, null, tint = if (selected) p.accentStrong else p.secondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
         Text(
-            text, fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) p.background else p.text,
+            text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em,
+            color = if (selected) p.accentStrong else p.text,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -647,7 +818,7 @@ private fun Pill(text: String, selected: Boolean, icon: ImageVector? = null, onC
 @Composable
 private fun PermBadge(perm: Perm, tint: Color) {
     Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)).background(tint.copy(alpha = 0.16f)),
+        Modifier.size(40.dp).clip(Kit.Lead).background(tint.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(perm.icon(), perm.title, tint = tint, modifier = Modifier.size(20.dp))
@@ -675,20 +846,18 @@ private fun EventLog(tick: Int) {
     }
 
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Pill("Tutti", !onlyAlerts) { onlyAlerts = false }
-        Pill("Solo avvisi", onlyAlerts) { onlyAlerts = true }
-        Spacer(Modifier.weight(1f))
+        Segmented(listOf("Tutti", "Solo avvisi"), if (onlyAlerts) 1 else 0, Modifier.weight(1f)) { onlyAlerts = it == 1 }
         // Tutto lo storico (30 giorni) in CSV, non solo gli eventi mostrati.
-        Pill("Esporta", false, Ico.Download) { export.launch(HistoryExport.fileName()) }
+        KitButton("Esporta", Btn.SECONDARY, small = true, icon = Ico.Download) { export.launch(HistoryExport.fileName()) }
     }
     if (events.isEmpty()) {
         Text(
             "Nessun evento. Alla prima lettura l'app registra solo il punto di partenza.",
-            fontSize = 15.sp, color = p.secondary,
+            fontSize = 16.sp, color = p.secondary,
         )
         return
     }
@@ -699,9 +868,10 @@ private fun EventLog(tick: Int) {
             if (day != lastDay) {
                 lastDay = day
                 item(key = "day-$day") {
+                    // Intestazione di gruppo come le tabelle del kit: 12, maiuscolo, spaziatura .06em, --text-3.
                     Text(
-                        day.replaceFirstChar { it.uppercase() },
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
+                        day.uppercase(Locale.ITALIAN),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.tertiary, letterSpacing = 0.06.em,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -711,44 +881,50 @@ private fun EventLog(tick: Int) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 72.dp)
+                        .clip(Kit.Md)
                         .background(p.panel)
-                        .border(1.dp, p.border, RoundedCornerShape(12.dp))
-                        .padding(12.dp),
+                        .border(1.dp, p.border, Kit.Md)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PermBadge(perm, if (event.trusted) p.secondary else p.error)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                         Text(
-                            Alerts.labelOf(context, event.pkg, event.user), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            Alerts.labelOf(context, event.pkg, event.user), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         val where = Monitor.describeFlags(event.flags)
                         Text(
                             "${perm.title} · ${time.format(Date(event.time))}" + if (where.isEmpty()) "" else " · $where",
-                            fontSize = 13.sp, color = if (where.isEmpty()) p.secondary else p.warn,
+                            fontSize = 14.sp, color = if (where.isEmpty()) p.secondary else p.warn,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Tag(if (event.trusted) "fidata" else "avviso", if (event.trusted) p.ok else p.error)
+                    Badge(if (event.trusted) "fidata" else "avviso", if (event.trusted) p.ok else p.error)
                 }
             }
         }
     }
 }
 
+/** Badge del kit: pill con tinta al 10% e bordo al 25% del colore, punto facoltativo per gli stati. */
 @Composable
-private fun Tag(text: String, color: Color) {
-    Text(
-        text,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
+private fun Badge(text: String, color: Color, dot: Boolean = false) {
+    Row(
+        Modifier
+            .clip(Kit.Full)
+            .background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.25f), Kit.Full)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.5.em, color = color, maxLines = 1)
+    }
 }
 
 private fun dayLabel(time: Long): String {
@@ -798,17 +974,22 @@ private fun WhitelistScreen() {
 @Composable
 private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     val p = palette()
-    Column {
+    Column(Modifier.padding(top = 16.dp)) {
         Row(
-            Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onBack).padding(vertical = 8.dp, horizontal = 4.dp),
+            Modifier
+                .heightIn(min = 48.dp)
+                .clip(Kit.Sm)
+                .clickable(role = Role.Button, onClick = onBack)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Ico.ArrowBack, "Indietro", tint = p.accentText, modifier = Modifier.size(20.dp))
             Text(
-                "Permessi › $title", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.accentText,
-                modifier = Modifier.padding(start = 8.dp),
+                "Permessi › $title", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.accentText,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
             )
         }
+        Spacer(Modifier.height(8.dp))
         content()
     }
 }
@@ -878,7 +1059,7 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                KitButton("Importa", Btn.PRIMARY) {
                     importDialog = false
                     scope.launch {
                         val map = granted ?: withContext(Dispatchers.IO) { grantedByApp(context, allApps) }
@@ -887,9 +1068,9 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                         entries = Whitelist.entries(context)
                         Toast.makeText(context, "Aggiunti $added permessi fidati", Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Importa", color = p.accentText, fontWeight = FontWeight.SemiBold) }
+                }
             },
-            dismissButton = { TextButton(onClick = { importDialog = false }) { Text("Annulla", color = p.secondary) } },
+            dismissButton = { KitButton("Annulla", color = p.secondary) { importDialog = false } },
         )
     }
 
@@ -900,7 +1081,7 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
         LazyColumn(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "header") {
@@ -908,11 +1089,11 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 10.dp),
+                        modifier = Modifier.padding(bottom = 12.dp),
                     ) {
-                        Pill("Produttori", false, Ico.Factory) { onOpen(PermPage.VENDORS) }
-                        Pill("Revocati", false, Ico.Restore) { onOpen(PermPage.REVOKED) }
-                        Pill("Importa da Android", false, Ico.Import) { importDialog = true }
+                        KitButton("Produttori", Btn.SECONDARY, small = true, icon = Ico.Factory) { onOpen(PermPage.VENDORS) }
+                        KitButton("Revocati", Btn.SECONDARY, small = true, icon = Ico.Restore) { onOpen(PermPage.REVOKED) }
+                        KitButton("Importa da Android", Btn.SECONDARY, small = true, icon = Ico.Import) { importDialog = true }
                         Pill("Come funziona", help, Ico.Lightbulb) { help = !help }
                     }
                     if (help) PermissionsHelp()
@@ -920,15 +1101,16 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(bottom = 12.dp)
+                            .heightIn(min = 72.dp)
+                            .clip(Kit.Md)
                             .background(p.panel)
-                            .border(1.dp, p.border, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .border(1.dp, p.border, Kit.Md)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Fidati delle app di sistema", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text)
+                            Text("Fidati delle app di sistema", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text)
                             Text(
                                 if (trustSystem) "Le app preinstallate non danno avvisi sui permessi"
                                 else "Anche le app preinstallate danno avvisi",
@@ -941,32 +1123,31 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                                 Whitelist.setTrustSystemApps(context, on)
                                 trustSystem = on
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = p.accent, checkedThumbColor = p.onAccent,
-                                uncheckedTrackColor = p.raised, uncheckedBorderColor = p.border, uncheckedThumbColor = p.secondary,
-                            ),
+                            colors = kitSwitchColors(),
                         )
                     }
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Cerca app", color = p.secondary) },
+                        placeholder = { Text("Cerca app", fontSize = 16.sp, color = p.tertiary) },
                         leadingIcon = { Icon(Ico.Search, null, tint = p.secondary) },
                         singleLine = true,
-                        shape = RoundedCornerShape(4.dp),
+                        textStyle = TextStyle(fontSize = 16.sp, lineHeight = 1.4.em),
+                        shape = Kit.Sm,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = p.panel, unfocusedContainerColor = p.panel,
-                            focusedBorderColor = p.accent, unfocusedBorderColor = p.border,
-                            focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accent,
+                            focusedBorderColor = p.brand, unfocusedBorderColor = p.borderStrong,
+                            focusedTextColor = p.text, unfocusedTextColor = p.text, cursorColor = p.accentText,
+                            focusedLeadingIconColor = p.accentText, unfocusedLeadingIconColor = p.secondary,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
-                        Modifier.padding(vertical = 10.dp),
+                        Modifier.padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Mostra:", fontSize = 13.sp, color = p.secondary)
+                        Text("Mostra:", fontSize = 14.sp, color = p.secondary)
                         Pill("Anche app di sistema", showSystem) { showSystem = !showSystem }
                     }
                 }
@@ -979,22 +1160,22 @@ private fun AppPermissions(onOpen: (PermPage) -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .padding(end = if (headerGone) 28.dp else 0.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(Kit.Md)
                         .background(p.panel)
-                        .border(1.dp, if (expanded == app.pkg) p.accent else p.border, RoundedCornerShape(12.dp))
+                        .border(1.dp, if (expanded == app.pkg) p.accentText else p.border, Kit.Md)
                         .clickable { expanded = if (expanded == app.pkg) null else app.pkg }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.pkg, Modifier.size(36.dp))
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        AppIcon(app.pkg, Modifier.size(40.dp))
+                        Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                             Text(
-                                app.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text,
+                                app.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             PermIcons(androidPerms, scopes, systemTrusted, granted != null)
                         }
-                        Tag(app.where, if (app.work) p.accentText else p.secondary)
+                        Badge(app.where, if (app.work) p.accentText else p.secondary)
                     }
                     if (expanded == app.pkg) {
                         Text(
@@ -1080,9 +1261,9 @@ private fun PermissionsHelp() {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Kit.Md)
             .background(p.panel)
-            .border(1.dp, p.border, RoundedCornerShape(12.dp))
+            .border(1.dp, p.border, Kit.Md)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1092,7 +1273,7 @@ private fun PermissionsHelp() {
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.text)) { append(title) }
                     append(": $text")
                 },
-                fontSize = 13.sp, color = p.secondary,
+                fontSize = 14.sp, color = p.secondary,
             )
         }
     }
@@ -1130,16 +1311,16 @@ private fun AppIcon(pkg: String, modifier: Modifier) {
     }
     val image = bitmap
     if (image != null) {
-        Image(image, null, modifier.clip(RoundedCornerShape(8.dp)))
+        Image(image, null, modifier.clip(Kit.Lead))
     } else {
-        Box(modifier.clip(RoundedCornerShape(8.dp)).background(p.raised))
+        Box(modifier.clip(Kit.Lead).background(p.raised))
     }
 }
 
 private fun loadIcon(context: Context, pkg: String): ImageBitmap? = try {
     val pm = context.packageManager
     val info = pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
-    val px = (36 * context.resources.displayMetrics.density).toInt()
+    val px = (40 * context.resources.displayMetrics.density).toInt()
     pm.getApplicationIcon(info).toBitmap(px, px).asImageBitmap().also { iconCache.put(pkg, it) }
 } catch (e: Exception) {
     null
@@ -1165,26 +1346,26 @@ private fun VendorList() {
             Text(
                 "App raggruppate per chi le ha firmate. Fidarti di un produttore vale per tutte le sue app, anche quelle che " +
                     "installerai poi con la stessa firma. Un'app che si spaccia per un produttore senza averne la firma finisce in un gruppo a parte.",
-                fontSize = 13.sp, color = p.secondary,
+                fontSize = 14.sp, color = p.secondary,
             )
-            if (list == null) Text("Lettura delle firme…", fontSize = 15.sp, color = p.secondary)
+            if (list == null) Text("Lettura delle firme…", fontSize = 16.sp, color = p.secondary)
         }
         items(list.orEmpty(), key = { it.name }) { vendor ->
             val scopes = Whitelist.vendorScopes(entries, vendor)
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Kit.Md)
                     .background(p.panel)
-                    .border(1.dp, if (expanded == vendor.name) p.accent else p.border, RoundedCornerShape(12.dp))
+                    .border(1.dp, if (expanded == vendor.name) p.accentText else p.border, Kit.Md)
                     .clickable { expanded = if (expanded == vendor.name) null else vendor.name }
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(vendor.apps.first().pkg, Modifier.size(36.dp))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    AppIcon(vendor.apps.first().pkg, Modifier.size(40.dp))
+                    Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                         Text(
-                            vendor.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text,
+                            vendor.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         val keys = if (vendor.keys.size == 1) "1 firma" else "${vendor.keys.size} firme"
@@ -1204,7 +1385,7 @@ private fun VendorList() {
                     )
                     Text(
                         "Firma " + vendor.keys.joinToString(", ") { it.take(16) },
-                        fontSize = 11.sp, fontFamily = Mono, color = p.secondary,
+                        fontSize = 12.sp, fontFamily = Mono, color = p.secondary,
                     )
                     Text(
                         "Tutte le app fidate per:", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = p.text,
@@ -1228,10 +1409,10 @@ private fun ListCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Kit.Md)
             .background(p.panel)
-            .border(1.dp, p.border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .border(1.dp, p.border, Kit.Md)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) { content() }
 }
 
@@ -1267,9 +1448,9 @@ private fun RevokedList() {
             Text(
                 "Permessi tolti con il tasto Blocca. Se un'app ha smesso di funzionare (sessione scaduta, account da " +
                     "ricollegare, store che non aggiorna) ripristinali da qui.",
-                fontSize = 13.sp, color = p.secondary,
+                fontSize = 14.sp, color = p.secondary,
             )
-            if (!shizuku) Text("Serve Shizuku attivo per ripristinare.", fontSize = 13.sp, color = p.warn)
+            if (!shizuku) Text("Serve Shizuku attivo per ripristinare.", fontSize = 14.sp, color = p.warn)
         }
         if (log.isEmpty()) {
             item {
@@ -1282,10 +1463,10 @@ private fun RevokedList() {
         items(log, key = { "${it.time}|${it.pkg}|${it.user}|${it.perm}" }) { r ->
             ListCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(r.pkg, Modifier.size(36.dp))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    AppIcon(r.pkg, Modifier.size(40.dp))
+                    Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                         Text(
-                            Alerts.labelOf(context, r.pkg, r.user), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            Alerts.labelOf(context, r.pkg, r.user), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
@@ -1294,24 +1475,27 @@ private fun RevokedList() {
                             fontSize = 12.sp, color = p.secondary,
                         )
                     }
-                    TextButton(enabled = shizuku, onClick = {
+                    KitButton("Ripristina", small = true, enabled = shizuku) {
                         act({ RevokeLog.restore(context, r) }, "Ripristinato") { log = RevokeLog.all(context) }
-                    }) { Text("Ripristina", color = if (shizuku) p.accentText else p.secondary, fontWeight = FontWeight.SemiBold) }
+                    }
                 }
             }
         }
         item {
             Text(
-                "Servizi Google e Samsung", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                "Servizi Google e Samsung", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 modifier = Modifier.padding(top = 12.dp),
             )
             Text(
                 "Cerca tra i servizi da cui dipendono account, store e telefono quelli a cui manca un permesso sorvegliato. " +
                     "Tocca un permesso per ridarlo solo a quel servizio.",
-                fontSize = 13.sp, color = p.secondary, modifier = Modifier.padding(vertical = 6.dp),
+                fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(vertical = 6.dp),
             )
-            Pill(if (searching) "Controllo in corso…" else "Controlla", false, Ico.Search) {
-                if (!shizuku || searching) return@Pill
+            KitButton(
+                if (searching) "Controllo in corso…" else "Controlla", Btn.SECONDARY,
+                small = true, enabled = shizuku && !searching, icon = Ico.Search,
+            ) {
+                if (!shizuku || searching) return@KitButton
                 searching = true
                 scope.launch {
                     plan = withContext(Dispatchers.IO) { RevokeLog.repairPlan(context) }
@@ -1326,9 +1510,9 @@ private fun RevokedList() {
         items(repairs.orEmpty(), key = { "${it.pkg}@${it.user}" }) { repair ->
             ListCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(repair.pkg, Modifier.size(36.dp))
+                    AppIcon(repair.pkg, Modifier.size(40.dp))
                     Text(
-                        Alerts.labelOf(context, repair.pkg, repair.user), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        Alerts.labelOf(context, repair.pkg, repair.user), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                         color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 12.dp),
                     )
@@ -1339,7 +1523,7 @@ private fun RevokedList() {
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
                     for (permission in repair.permissions) {
-                        Pill(permissionTitle(permission), false, Ico.Restore) {
+                        KitButton(permissionTitle(permission), Btn.SOFT, small = true, icon = Ico.Restore) {
                             val single = Repair(repair.pkg, repair.user, listOf(permission), emptyList())
                             act({ RevokeLog.apply(single) }, "Ridato a ${Apps.label(context, repair.pkg)}") {
                                 plan = plan?.mapNotNull {
@@ -1350,7 +1534,7 @@ private fun RevokedList() {
                         }
                     }
                     for (op in repair.appOps) {
-                        Pill(permissionTitle(op), false, Ico.Restore) {
+                        KitButton(permissionTitle(op), Btn.SOFT, small = true, icon = Ico.Restore) {
                             val single = Repair(repair.pkg, repair.user, emptyList(), listOf(op))
                             act({ RevokeLog.apply(single) }, "Ridato a ${Apps.label(context, repair.pkg)}") {
                                 plan = plan?.mapNotNull {
@@ -1402,7 +1586,7 @@ private fun LetterIndex(letters: List<Char>, modifier: Modifier, onLetter: (Char
         for (letter in letters) {
             Text(
                 letter.toString(),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = if (letter == active) FontWeight.Bold else FontWeight.Medium,
                 color = if (letter == active) p.accentText else p.secondary,
             )
@@ -1472,10 +1656,10 @@ private fun CheckScreen() {
     }
     LaunchedEffect(Unit) { if (lastRun == 0L) analyze() }
 
-    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("App", !showFiles, Ico.Policy) { showFiles = false }
-        Pill("File scaricati", showFiles, Ico.Download) { showFiles = true }
-    }
+    Segmented(
+        listOf("App", "File scaricati"), if (showFiles) 1 else 0,
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
+    ) { showFiles = it == 1 }
     if (showFiles) {
         FileList()
         return
@@ -1495,20 +1679,18 @@ private fun CheckScreen() {
         Pill("Da guardare", !showAll) { showAll = false }
         Pill("Tutte", showAll) { showAll = true }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { analyze() }, enabled = !running) {
-            Text(if (running) "Analisi…" else "Analizza", color = p.accentText, fontWeight = FontWeight.SemiBold)
-        }
+        KitButton(if (running) "Analisi…" else "Analizza", Btn.SOFT, small = true, enabled = !running) { analyze() }
     }
     if (lastRun > 0) {
         Text(
             "Ultima analisi alle ${time.format(Date(lastRun))} · ${reports.count { it.level == RiskLevel.HIGH }} da controllare",
-            fontSize = 13.sp, color = p.secondary, modifier = Modifier.padding(bottom = 8.dp),
+            fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(bottom = 8.dp),
         )
     }
     if (visible.isEmpty()) {
         Text(
             if (running) "Analisi delle app in corso…" else "Nessuna app con indizi rilevanti.",
-            fontSize = 15.sp, color = p.secondary,
+            fontSize = 16.sp, color = p.secondary,
         )
         return
     }
@@ -1523,30 +1705,33 @@ private fun CheckScreen() {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Kit.Md)
                     .background(p.panel)
-                    .border(1.dp, if (expanded == report.key) p.accent else p.border, RoundedCornerShape(12.dp))
+                    .border(1.dp, if (expanded == report.key) p.accentText else p.border, Kit.Md)
                     .clickable { expanded = if (expanded == report.key) null else report.key }
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.16f)),
+                        Modifier.size(40.dp).clip(Kit.Lead).background(color.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(report.score.toString(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color)
-                    }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(
-                            Apps.label(context, report.pkg), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            report.score.toString(), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+                        Text(
+                            Apps.label(context, report.pkg), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            report.findings.first().text, fontSize = 13.sp, color = p.secondary,
+                            report.findings.first().text, fontSize = 14.sp, color = p.secondary,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Tag(
+                    Badge(
                         when {
                             report.profileUser == null -> "principale"
                             report.frozen -> "lavoro · congelata"
@@ -1555,7 +1740,7 @@ private fun CheckScreen() {
                         if (report.profileUser == null) p.secondary else p.accentText,
                     )
                     Spacer(Modifier.width(6.dp))
-                    Tag(if (ignored) "va bene" else report.level.title, if (ignored) p.ok else color)
+                    Badge(if (ignored) "va bene" else report.level.title, if (ignored) p.ok else color)
                 }
                 if (expanded == report.key) {
                     Text(
@@ -1563,7 +1748,7 @@ private fun CheckScreen() {
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     for (finding in report.findings) {
-                        Text("• ${finding.text}", fontSize = 13.sp, color = p.text, modifier = Modifier.padding(top = 4.dp))
+                        Text("• ${finding.text}", fontSize = 14.sp, color = p.text, modifier = Modifier.padding(top = 4.dp))
                     }
                     // Permessi concessi a questa copia: le copie nei due profili possono averne di diversi.
                     val granted = report.granted
@@ -1573,7 +1758,7 @@ private fun CheckScreen() {
                             granted.isEmpty() -> "Nessun permesso sorvegliato concesso"
                             else -> "Permessi concessi: ${granted.joinToString(", ")}"
                         },
-                        fontSize = 13.sp, color = p.secondary, modifier = Modifier.padding(top = 8.dp),
+                        fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 8.dp),
                     )
                     FlowRow(
                         Modifier.padding(top = 10.dp),
@@ -1588,7 +1773,7 @@ private fun CheckScreen() {
                             }
                             entries = Whitelist.entries(context)
                         }
-                        Pill("Impostazioni", false, Ico.Tune) {
+                        KitButton("Impostazioni", Btn.SECONDARY, small = true, icon = Ico.Tune) {
                             val user = report.profileUser
                             if (user == null) {
                                 context.startActivity(
@@ -1604,7 +1789,7 @@ private fun CheckScreen() {
                         val user = report.profileUser
                         if (user != null && Blocker.shizukuGranted()) {
                             // Toglie l'app solo dal profilo di lavoro, senza passare da Shelter.
-                            Pill("Disinstalla", false, Ico.Delete) {
+                            KitButton("Disinstalla", Btn.SECONDARY, small = true, icon = Ico.Delete, color = p.error) {
                                 Thread {
                                     val ok = Profiles.uninstall(report.pkg, user)
                                     (context as? Activity)?.runOnUiThread {
@@ -1643,7 +1828,7 @@ private fun ProtectionPanel(tick: Int) {
     var refresh by remember { mutableIntStateOf(0) }
     val installers = remember(tick / 5, refresh) { InstallGuard.currentInstallers(context) }
 
-    Text("Protezione preventiva", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+    Text("Protezione preventiva", fontSize = 18.sp, fontWeight = FontWeight(650), color = p.text)
     Panel {
         StatusRow(
             Ico.Download, "Controllo dei download",
@@ -1651,14 +1836,14 @@ private fun ProtectionPanel(tick: Int) {
             if (filesAccess) Level.OK else Level.WARN,
         ) {
             if (!filesAccess) {
-                TextButton(onClick = {
+                KitButton("Concedi", small = true) {
                     context.startActivity(
                         Intent(
                             Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                             android.net.Uri.fromParts("package", context.packageName, null),
                         )
                     )
-                }) { Text("Concedi", color = p.accentText, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
         Divider()
@@ -1677,10 +1862,7 @@ private fun ProtectionPanel(tick: Int) {
                     InstallGuard.setAutoSuspend(context, on)
                     autoSuspend = on
                 },
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = p.accent, checkedThumbColor = p.onAccent,
-                    uncheckedTrackColor = p.raised, uncheckedBorderColor = p.border, uncheckedThumbColor = p.secondary,
-                ),
+                colors = kitSwitchColors(),
             )
         }
         Divider()
@@ -1692,7 +1874,7 @@ private fun ProtectionPanel(tick: Int) {
         for (pkg in installers) {
             val ok = pkg in allowed
             Row(
-                Modifier.fillMaxWidth().padding(start = 52.dp, end = 16.dp, bottom = 10.dp),
+                Modifier.fillMaxWidth().padding(start = 70.dp, end = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -1700,14 +1882,14 @@ private fun ProtectionPanel(tick: Int) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 if (ok) {
-                    Tag("consentita", p.ok)
+                    Badge("consentita", p.ok)
                 } else {
-                    TextButton(onClick = {
+                    KitButton("Consenti", small = true, color = p.secondary) {
                         InstallGuard.setInstallerAllowed(context, pkg, true)
                         allowed = InstallGuard.allowedInstallers(context)
-                    }) { Text("Consenti", color = p.secondary) }
+                    }
                 }
-                TextButton(onClick = {
+                KitButton("Togli", small = true, color = p.error) {
                     InstallGuard.setInstallerAllowed(context, pkg, false)
                     allowed = InstallGuard.allowedInstallers(context)
                     if (shizuku) {
@@ -1723,13 +1905,13 @@ private fun ProtectionPanel(tick: Int) {
                             )
                         )
                     }
-                }) { Text("Togli", color = p.error, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
     Text(
         "Consiglio: lascia il permesso di installare solo a F-Droid e al file manager con cui installi le APK.",
-        fontSize = 13.sp, color = p.secondary,
+        fontSize = 14.sp, color = p.secondary,
     )
 }
 
@@ -1745,7 +1927,7 @@ private fun FileList() {
         Text(
             if (Environment.isExternalStorageManager()) "Nessun file scaricato da quando il controllo è attivo."
             else "Concedi l'accesso ai file dalla pagina Stato per controllare i download.",
-            fontSize = 15.sp, color = p.secondary,
+            fontSize = 16.sp, color = p.secondary,
         )
         return
     }
@@ -1759,41 +1941,41 @@ private fun FileList() {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Kit.Md)
                     .background(p.panel)
-                    .border(1.dp, if (expanded == file.path) p.accent else p.border, RoundedCornerShape(12.dp))
+                    .border(1.dp, if (expanded == file.path) p.accentText else p.border, Kit.Md)
                     .clickable { expanded = if (expanded == file.path) null else file.path }
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            file.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.text,
+                            file.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             "${time.format(Date(file.time))} · ${file.findings.firstOrNull()?.text ?: "nessun indizio"}",
-                            fontSize = 13.sp, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = 14.sp, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Tag(file.verdict.title, color)
+                    Badge(file.verdict.title, color)
                 }
                 if (expanded == file.path) {
                     for (finding in file.findings) {
-                        Text("• ${finding.text}", fontSize = 13.sp, color = p.text, modifier = Modifier.padding(top = 4.dp))
+                        Text("• ${finding.text}", fontSize = 14.sp, color = p.text, modifier = Modifier.padding(top = 4.dp))
                     }
                     Text(
-                        "SHA-256 ${file.sha256}", fontSize = 11.sp, fontFamily = Mono,
+                        "SHA-256 ${file.sha256}", fontSize = 12.sp, fontFamily = Mono,
                         color = p.secondary, modifier = Modifier.padding(top = 8.dp),
                     )
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Elimina", false, null) {
+                        KitButton("Elimina", Btn.SECONDARY, small = true, icon = Ico.Delete, color = p.error) {
                             if (DownloadWatcher.isInDownloads(file.path) && java.io.File(file.path).delete()) {
                                 FileLog.remove(context, file.path)
                                 files = FileLog.all(context)
                             }
                         }
-                        Pill("Copia hash", false, Ico.ContentCopy) {
+                        KitButton("Copia hash", Btn.SECONDARY, small = true, icon = Ico.ContentCopy) {
                             context.getSystemService(ClipboardManager::class.java)
                                 .setPrimaryClip(ClipData.newPlainText("sha256", file.sha256))
                         }

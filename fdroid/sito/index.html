@@ -4,42 +4,67 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AntiDroidVirus · repository F-Droid</title>
   <meta name="description" content="Repository F-Droid personale di AntiDroidVirus: registra l'uso dei permessi e segnala app e download sospetti.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="@@REPO@@/icons/icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    :root { --bg: #F6F4EF; --panel: #FFFFFF; --raised: #EFECE6; --border: #DDD8CF; --text: #22201D;
-            --secondary: #6B665E; --accent: #A85400; --link: #A85400; --on-accent: #FFFFFF; --ok: #1F6B60; }
+    /* Token di Arancio UI (tema #fe4c10): nessun colore scritto fuori da qui. */
+    :root { --bg: #fdfbfa; --surface: #ffffff; --surface-2: #f7f2ef; --line: #e8ded8; --line-strong: #d6c8c0;
+            --text: #1a1512; --text-2: #5c5049; --text-3: #8b7d75;
+            --brand-50: #fff3ee; --brand-200: #ffc0a6; --brand-400: #ff7043; --brand-600: #db3a06; --brand-rgb: 254,76,16;
+            --brand-ink: #d63a05; --brand-ink-strong: #b02d05; --brand-solid: #d63a05; --brand-solid-hover: #b02d05;
+            --on-solid: #ffffff;
+            --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-full: 999px;
+            --sh-1: 0 1px 2px rgba(120,40,10,.06), 0 1px 1px rgba(120,40,10,.04);
+            --sh-brand: 0 8px 24px rgba(var(--brand-rgb),.24);
+            --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #1C1B1A; --panel: #252422; --raised: #2E2C2A; --border: #3A3734; --text: #EDEAE3;
-              --secondary: #A39E95; --accent: #D96D00; --link: #F08A2A; --on-accent: #1C1B1A; --ok: #5DB3A6; }
+      :root { --bg: #12100f; --surface: #1a1614; --surface-2: #221c19; --line: #332b27; --line-strong: #453a34;
+              --text: #f6f1ee; --text-2: #b9aca4; --text-3: #8a7d76; --brand-ink: #ff7a4d; --brand-ink-strong: #ff7a4d;
+              --sh-1: 0 1px 2px rgba(0,0,0,.5); }
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "JetBrains Mono", ui-monospace, monospace; }
-    main { max-width: 640px; margin: 0 auto; padding: 40px 20px 56px; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55;
+           -webkit-font-smoothing: antialiased; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 16px calc(64px + env(safe-area-inset-bottom)); }
     header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
-    header img { width: 64px; height: 64px; }
-    h1 { font-size: 26px; margin: 0; letter-spacing: -.3px; }
-    h1 .pill { vertical-align: 5px; letter-spacing: 0; }
-    header p { margin: 2px 0 0; color: var(--secondary); }
-    .pill { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
-            background: var(--raised); border: 1px solid var(--border); color: var(--secondary); }
-    section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-    h2 { font-size: 16px; margin: 0 0 12px; }
-    ol { margin: 0; padding-left: 20px; } li + li { margin-top: 6px; }
-    .button { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600;
-              padding: 10px 20px; border-radius: 4px; margin: 4px 0 14px; }
-    code { display: block; font: 13px/1.45 "JetBrains Mono", ui-monospace, monospace; word-break: break-all;
-           background: var(--raised); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; }
-    .qr { display: flex; gap: 16px; align-items: center; margin-top: 14px; color: var(--secondary); font-size: 14px; }
+    header img { width: 64px; height: 64px; flex: none; border-radius: 20px; box-shadow: var(--sh-brand); }
+    header > div { min-width: 0; }
+    h1 { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; margin: 0;
+         display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    header p { margin: 4px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+    .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--r-full);
+             font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: 0;
+             background: var(--brand-50); color: var(--brand-ink-strong); border: 1px solid var(--brand-200); }
+    @media (prefers-color-scheme: dark) {
+      .badge { background: rgba(var(--brand-rgb),.14); color: var(--brand-ink); border-color: rgba(var(--brand-rgb),.3); }
+    }
+    section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px;
+              margin-bottom: 16px; box-shadow: var(--sh-1); }
+    h2 { font-size: 18px; line-height: 1.25; font-weight: 650; margin: 0 0 16px; }
+    ol { margin: 16px 0 0; padding-left: 20px; } li + li { margin-top: 8px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; gap: 8px;
+           min-height: 48px; padding: 10px 20px; border-radius: var(--r-sm); border: 1px solid transparent;
+           font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap;
+           background: var(--brand-solid); color: var(--on-solid); box-shadow: var(--sh-brand);
+           touch-action: manipulation; transition: transform 120ms cubic-bezier(.22,1,.36,1), background 200ms; }
+    .btn:hover { background: var(--brand-solid-hover); }
+    .btn:active { transform: scale(.97); }
+    .btn:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+    code { display: block; margin-top: 8px; font: 13px/1.45 var(--mono); word-break: break-all; color: var(--text);
+           background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; }
+    .qr { display: flex; gap: 16px; align-items: center; margin-top: 16px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
     .qr span { min-width: 0; overflow-wrap: anywhere; }
-    .qr img { width: 120px; height: 120px; border-radius: 8px; background: #fff; padding: 6px; flex: none; }
-    a { color: var(--link); }
-    footer { color: var(--secondary); font-size: 14px; text-align: center; }
+    .qr img { width: 120px; height: 120px; border-radius: var(--r-md); background: #fff; padding: 6px; flex: none;
+              border: 1px solid var(--line); }
+    .testo { color: var(--text-2); }
+    a { color: var(--brand-ink); text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 4px; }
+    footer { color: var(--text-3); font-size: 14px; text-align: center; padding-top: 8px; }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
@@ -47,14 +72,14 @@
   <header>
     <img src="@@REPO@@/icons/icon.png" alt="">
     <div>
-      <h1>AntiDroidVirus <span class="pill">v@@VERSIONE@@</span></h1>
+      <h1>AntiDroidVirus <span class="badge">v@@VERSIONE@@</span></h1>
       <p>Repository F-Droid personale di Michele</p>
     </div>
   </header>
 
   <section>
     <h2>Aggiungi il repository</h2>
-    <a class="button" href="fdroidrepos://@@REPO_SENZA_SCHEMA@@?fingerprint=@@IMPRONTA@@">Apri in F-Droid</a>
+    <a class="btn" href="fdroidrepos://@@REPO_SENZA_SCHEMA@@?fingerprint=@@IMPRONTA@@">Apri in F-Droid</a>
     <ol>
       <li>Dal telefono tocca <b>Apri in F-Droid</b>, oppure in F-Droid vai in Impostazioni › Repository, tocca <b>+</b> e incolla:
         <code>@@REPO@@?fingerprint=@@IMPRONTA@@</code></li>
@@ -68,9 +93,9 @@
 
   <section>
     <h2>Cosa fa</h2>
-    Registra quali app usano posizione, fotocamera, microfono e gli altri permessi, avvisa per le app non in
+    <p class="testo" style="margin:0">Registra quali app usano posizione, fotocamera, microfono e gli altri permessi, avvisa per le app non in
     whitelist e per i comportamenti insoliti, dà un punteggio di rischio alle app installate e controlla i file
-    scaricati e le app appena installate. Senza root e senza accesso a internet.
+    scaricati e le app appena installate. Senza root e senza accesso a internet.</p>
   </section>
 
   <footer>

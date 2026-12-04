@@ -1,6 +1,6 @@
-Versione 0.8
-• Nuovo design Arancio UI, come le altre app: arancione #D96D00, carattere JetBrains Mono, pulsanti squadrati e icone a tratto.
-• Colore principale a scelta nella scheda Stato: Arancio, Viola, Rosso, Giallo, Blu o Verde. Cambia anche l'icona dell'app.
-• Nuova icona: scudo a tratto su fondo scuro, centrato e senza tagli; anche nelle icone a tema di One UI.
-• Avvisi in ambra più leggibile, stati e link con contrasto migliore nel tema chiaro.
-• APK più leggero: le icone Material sono sostituite da quelle del kit.
+Versione 0.9
+• Interfaccia rifatta sulle nuove direttive Arancio UI: arancio #fe4c10, fondi caldi, carattere di sistema e testi più grandi (minimo 16 nel corpo).
+• Barra in alto con titolo e stato (attivo/spento), barra in basso con la voce attiva nel colore principale; 16 dp di spazio sotto la barra in ogni scheda.
+• Pulsanti con testo sempre centrato e area di tocco ampia, filtri a schede segmentate, chip arrotondati e badge colorati.
+• Colore principale con le sei marche del kit (Arancio, Viola, Rosso, Giallo, Blu, Verde): pallini con il nome e il codice del colore scelto; giallo e verde usano testo scuro sui pulsanti pieni.
+• Nuova icona: scudo su riquadro sfumato nel colore principale, come il marchio del kit.
